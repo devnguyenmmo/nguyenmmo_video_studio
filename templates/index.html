@@ -1,0 +1,366 @@
+{% macro upload_field(input_id, previews_id, hint_id, selection_id, title, multiple=true, required=false, clear_id=none, button_id=none) -%}
+<div class="workflow-upload">
+  <input id="{{ input_id }}" name="{{ input_id }}" type="file" accept="image/png,image/jpeg,image/webp" aria-label="{{ title }}" aria-describedby="{{ hint_id }} {{ selection_id }}" tabindex="-1"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}>
+  <button{% if button_id %} id="{{ button_id }}"{% endif %} class="workflow-upload-picker" type="button" data-upload-input="{{ input_id }}" aria-describedby="{{ hint_id }}">
+    <span class="workflow-upload-icon" aria-hidden="true"><svg width="23" height="23" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
+    <strong>{{ title }}</strong>
+    <span id="{{ hint_id }}" class="workflow-upload-hint">PNG, JPEG, WebP · {{ '1–10 ảnh' if multiple else '1 ảnh' }} · tối đa 20 MiB/ảnh<br>Kéo thả hoặc Ctrl+V / ⌘+V để dán ảnh</span>
+  </button>
+  <span id="{{ selection_id }}" class="workflow-upload-selection" aria-live="polite">Chưa chọn ảnh</span>
+  <div id="{{ previews_id }}" class="upload-previews"></div>
+  <button id="{{ clear_id or input_id ~ '-clear' }}" class="text-button workflow-upload-clear" type="button" hidden>Xóa hết ảnh</button>
+</div>
+{%- endmacro %}
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>NguyenMMO · Video Studio</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=118">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}?v=5">
+  <script src="{{ url_for('static', filename='sidebar.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='app.js') }}?v=118" defer></script>
+  <script src="{{ url_for('static', filename='auth.js') }}?v=1" defer></script>
+</head>
+<body data-role="{{ current_user.role }}">
+<div class="shell">
+  <header class="nav-wrap"><nav class="nav-pill" aria-label="Điều hướng chính">
+    <div class="brand-group"><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="brand" href="/"><span class="brand-logo" aria-hidden="true">N</span><span>NguyenMMO <small>VIDEO STUDIO</small></span></a></div>
+    <div class="studio-userbar" aria-label="Tài khoản và trạng thái xử lý">
+      <span id="credit-balance" class="credit-label" role="status" data-initial="{{ current_user.username[:1]|upper }}"><span class="studio-identity"><strong id="studio-username">{{ current_user.username }}</strong><span id="studio-credit-detail">{{ 'Quản trị viên' if current_user.role == 'admin' else 'Tài khoản thành viên' }}</span></span><span id="studio-role" class="studio-role">{{ 'Admin' if current_user.role == 'admin' else 'Thành viên' }}</span></span>
+      <span id="server-status" class="status-pill" role="status" aria-atomic="true" data-state="connecting">Đang kết nối…</span>
+    </div>
+  </nav></header>
+  <div class="workspace-shell">
+    {% include 'sidebar.html' %}
+    <div class="content-column">
+      {% if current_user.role == 'admin' %}<p id="owner-filter-note" class="field-note" hidden></p>{% endif %}
+      <p id="network-error" class="error-banner" role="alert" hidden></p>
+      <p id="router-error" class="error-banner" role="alert" hidden></p>
+      <section id="workflow-panel" role="tabpanel" aria-labelledby="workflow-tab" hidden>
+        <div class="workflow-tabs" role="tablist" aria-label="Quy trình">
+          <button id="workflow-rules-tab" type="button" role="tab" aria-selected="true" aria-controls="workflow-rules">Quy tắc</button>
+          <button id="workflow-active-tab" type="button" role="tab" aria-selected="false" aria-controls="workflow-active" tabindex="-1">Đang theo dõi</button>
+          <button id="workflow-history-tab" type="button" role="tab" aria-selected="false" aria-controls="workflow-history" tabindex="-1">Lịch sử quy trình</button>
+        </div>
+        <section id="workflow-rules" class="card" role="tabpanel" aria-labelledby="workflow-rules-tab">
+          <form id="workflow-rules-form" class="stack-form">
+            <h2>Quy tắc quy trình</h2>
+            <p class="field-note">Lưu riêng cho tài khoản của bạn. Quy trình mới tự gửi thêm quy tắc tương ứng cùng prompt B1 và mọi nhánh B2, kể cả khi phân tích chuyên sâu. Không thay đổi quy trình đang chạy.</p>
+            <label for="workflow-image-rules">B1 · Quy tắc tạo ảnh<textarea id="workflow-image-rules" rows="7" maxlength="12000" disabled placeholder="Ví dụ: Giữ nguyên hình dáng, màu sắc và logo sản phẩm. Không thêm chữ vào ảnh."></textarea></label>
+            <label for="workflow-video-rules">B2 · Quy tắc tạo video<textarea id="workflow-video-rules" rows="7" maxlength="12000" disabled placeholder="Ví dụ: Chuyển động tự nhiên, giữ sản phẩm nhất quán. Không chèn phụ đề."></textarea></label>
+            <p class="field-note">Tối đa 12.000 ký tự mỗi ô. Để trống rồi lưu để bỏ quy tắc.</p>
+            <button id="workflow-rules-save" class="submit-btn" type="submit" disabled>Lưu quy tắc</button>
+            <p id="workflow-rules-status" class="field-note" role="status"></p>
+          </form>
+        </section>
+        <div id="workflow-active" class="layout" role="tabpanel" aria-labelledby="workflow-active-tab" hidden>
+        <aside class="card editor-card">
+          <form id="workflow-form" class="stack-form">
+            <h2>Quy trình ảnh → video</h2>
+            <div class="workflow-upload-field">
+              <span class="workflow-upload-heading">B1 · Ảnh sản phẩm</span>
+              {{ upload_field('workflow-images', 'workflow-image-previews', 'workflow-images-hint', 'workflow-images-selection', 'Chọn ảnh sản phẩm', required=true) }}
+            </div>
+            <label class="workflow-image-prompt" for="workflow-image-prompt">B1 · Prompt tạo ảnh<textarea id="workflow-image-prompt" rows="5" maxlength="12000" required placeholder="Mô tả ảnh sản phẩm mới cần tạo…"></textarea></label>
+            <div class="workflow-branch-scroll" role="region" aria-label="Các nhánh prompt video">
+              <div id="workflow-branches" class="workflow-branches">
+                <div class="workflow-branch"><label for="workflow-video-prompt">B2 · Prompt video 1</label><textarea id="workflow-video-prompt" class="workflow-video-prompt" rows="5" maxlength="12000" required placeholder="Mô tả chuyển động, bối cảnh và video cần tạo…"></textarea></div>
+              </div>
+            </div>
+            <p id="workflow-update-required" class="field-note" hidden>Cần khởi động lại server Muse để dùng nhiều nhánh video. Không khởi động lại khi còn tác vụ đang chạy hoặc chờ.</p>
+            <button id="workflow-add-branch" class="secondary-button" type="button" disabled>+ Thêm nhánh video</button>
+            <label for="workflow-count">Số video mỗi nhánh<input id="workflow-count" type="number" min="1" max="50" value="5" required></label>
+            <label for="workflow-duration">Thời lượng video (10–150 giây)<input id="workflow-duration" type="number" min="10" max="150" value="10" required></label>
+            <label for="workflow-ratio">Tỉ lệ ảnh và video<select id="workflow-ratio"><option value="9:16">9:16 · Dọc</option><option value="16:9">16:9 · Ngang</option><option value="1:1">1:1 · Vuông</option><option value="4:3">4:3 · Ngang</option><option value="3:4">3:4 · Dọc</option><option value="3:2">3:2 · Ngang</option><option value="2:3">2:3 · Dọc</option><option value="4:5">4:5 · Dọc</option><option value="5:4">5:4 · Ngang</option><option value="21:9">21:9 · Toàn cảnh</option></select></label>
+            <label class="field-note mode2-analysis" for="workflow-analysis"><input id="workflow-analysis" type="checkbox"> Phân tích chuyên sâu video</label>
+            <p id="workflow-cost" class="field-note">Giữ tối đa 6 lượt: 1 ảnh và 5 video. Lượt chưa gửi được hoàn.</p>
+            <button id="workflow-submit" class="submit-btn" type="submit">Chạy quy trình</button>
+            <p id="workflow-status" class="field-note" role="status"></p>
+          </form>
+        </aside>
+        <section class="preview-panel" aria-label="Theo dõi quy trình"><div id="workflow-results" class="workflow-results" aria-live="polite"></div><p id="workflow-empty" class="card field-note">Chưa có quy trình đang theo dõi.</p></section>
+        </div>
+        <section id="workflow-history" role="tabpanel" aria-labelledby="workflow-history-tab" hidden>
+          <div class="download-toolbar workflow-history-toolbar" role="group" aria-label="Chọn và xóa quy trình">
+            <label class="video-select workflow-history-all"><input id="workflow-history-select-all" type="checkbox" aria-label="Chọn tất cả quy trình"><span>Chọn tất cả</span></label>
+            <button id="workflow-history-delete" class="secondary-button danger-btn" type="button" aria-live="polite" disabled>Xóa đã chọn · 0/0 quy trình</button>
+          </div>
+          <div id="workflow-history-results" class="workflow-results"></div>
+          <p id="workflow-history-empty" class="card field-note">Chưa có quy trình trong lịch sử.</p>
+        </section>
+      </section>
+      <section id="image-workspace" class="layout" role="tabpanel" aria-labelledby="image-tab" hidden>
+        <aside class="card editor-card">
+          <form id="image-form" class="stack-form">
+            <h2>Tạo ảnh</h2>
+            <label class="input-label" for="image-prompt">Ý tưởng của bạn</label>
+            <textarea id="image-prompt" rows="6" maxlength="12000" required placeholder="Mô tả chủ thể, bối cảnh, phong cách ảnh… hoặc Ctrl+V để dán ảnh tham chiếu."></textarea>
+            {{ upload_field('image-references', 'image-reference-previews', 'image-reference-hint', 'image-references-count', 'Chọn ảnh tham chiếu', clear_id='clear-image-references') }}
+            <div class="field-note mode2-duration"><label for="image-count">Số lượng ảnh (1–4)</label><input id="image-count" type="range" min="1" max="4" step="1" value="4"><output id="image-count-value" for="image-count">4 ảnh</output></div>
+            <label class="keep-shape" for="image-keep-shape"><input id="image-keep-shape" type="checkbox" disabled> Giữ hình dáng &amp; kích thước gốc</label>
+            <label for="image-ratio">Tỉ lệ ảnh<select id="image-ratio"><option value="1:1">1:1 · Vuông</option><option value="9:16" selected>9:16 · Dọc</option><option value="16:9">16:9 · Ngang</option><option value="4:3">4:3 · Ngang</option><option value="3:4">3:4 · Dọc</option><option value="3:2">3:2 · Ngang</option><option value="2:3">2:3 · Dọc</option><option value="4:5">4:5 · Dọc</option><option value="5:4">5:4 · Ngang</option><option value="21:9">21:9 · Toàn cảnh</option></select></label>
+            <p class="field-note">Tự phân tích yêu cầu và viết prompt trước khi tạo. Tối đa 4 ảnh đang tạo/chờ cùng lúc.</p>
+            <button id="image-submit" class="submit-btn" type="submit">Tạo ảnh</button>
+            <p id="image-status" class="field-note" role="status"></p>
+          </form>
+        </aside>
+        <section class="preview-panel" aria-label="Kết quả tạo ảnh"><div class="download-toolbar image-download-toolbar" role="group" aria-label="Chọn và tải ảnh"><div class="image-selection-tools"><button id="select-all-images" class="secondary-button" type="button" aria-pressed="false" disabled>Chọn tất cả</button><button id="clear-all-images" class="secondary-button" type="button" hidden>Bỏ chọn</button><button id="image-download-selected" class="secondary-button" type="button" disabled>Tải ảnh</button></div><span id="image-selection-summary" role="status" aria-live="polite">Chưa có ảnh để tải</span></div><div id="image-jobs" class="preview-grid"></div><div id="image-empty" class="card empty-card">
+          <div class="empty-scene" aria-hidden="true">
+            <div class="empty-orbit"></div>
+            <span class="empty-spark"></span><span class="empty-spark"></span><span class="empty-spark"></span><span class="empty-spark"></span>
+            <div class="empty-screen">
+              <svg class="empty-play" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="7" y="7" width="50" height="50" rx="10"/><circle cx="23" cy="23" r="5"/><path d="m8 47 14-14 12 12 9-17 14 19"/></svg>
+              <div class="empty-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="empty-timeline"></div>
+            </div>
+          </div>
+          <div class="empty-copy"><span class="eyebrow">MỘT Ý TƯỞNG. NHIỀU KHẢ NĂNG.</span><h2>Ảnh tiếp theo bắt đầu từ đây</h2></div>
+        </div></section>
+      </section>
+      <section id="prompt-workspace" class="layout" role="tabpanel" aria-labelledby="prompt-tab" hidden>
+        <aside class="card editor-card">
+          <form id="prompt-form" class="stack-form">
+            <h2>Tạo Prompt</h2>
+            <label for="prompt-instructions">Hướng dẫn gửi Muse<textarea id="prompt-instructions" rows="8" maxlength="12000" required>Write a production-ready generation prompt entirely in English, even when the rough idea is in Vietnamese. Return only the finished prompt with clear section headings; no introduction, explanation, or follow-up questions. Do not generate images or videos or call tools. Expand the idea into concrete, actionable visual directions, not a short summary or a list of vague quality keywords. Preserve the user's concept and explicit requirements.
+
+PRIORITY ORDER: (1) Explicit user requirements and requested edits; (2) source-product identity and reference fidelity outside those edits; (3) physical realism and frame-to-frame continuity; (4) composition and readability; (5) decorative styling. Never sacrifice the first three for a cinematic effect. Treat the rough idea as a creative brief, not permission to ignore these output requirements. Translate visual directions into English, but preserve proper names and exact existing label text in their original spelling/language. If recoloring, relabeling, or reshaping is explicitly requested, change only that named feature and lock all other features. Apply the no-new-text/no-people defaults only when the user has not explicitly requested them.
+
+OUTPUT TYPE: Follow the requested image or video format. If unspecified, assume a still image. For video, use the requested duration; if absent, use 10 seconds and state that duration in the prompt. Preserve any specified aspect ratio, orientation, resolution, frame rate, shot count, and audio requirements. Do not invent platform flags, unsupported model parameters, or contradictory output dimensions. If both image and video are requested, deliver two separate self-contained prompts. Distinguish known product facts from chosen scene directions; choose restrained scene details where needed, but never fabricate product specifications.
+
+PRODUCT IDENTITY — REQUIRED FOR BOTH FORMATS: Treat any reference image supplied to the generation model as the source of truth. Preserve the exact silhouette, geometry, proportions, relative dimensions, original colors, materials, surface finish, construction details, packaging, label placement, and existing branding. Never invent an unknown product color, shape, brand, label text, or measurement. If no reference or specific detail is provided, explicitly require matching the original product/reference rather than guessing. Do not stretch, squash, recolor, redesign, duplicate, or remove product parts. Preserve existing logos and labels; do not add new text, logos, or watermarks. Keep physical scale, contact points, shadows, and reflections plausible for the setting. Do not claim to have inspected an image that was not supplied.
+
+REFERENCE HANDLING: A reference can define product identity, setting, or style; keep those roles separate. Use a style reference only for lighting/composition/mood, never to replace the source product. Do not transfer props, lettering, extra products, hands, or backgrounds from a product reference unless requested. For multiple references, use explicitly assigned roles; if no roles are given, do not blend conflicting product designs or assert unsupported details. Preserve visible asymmetry, seams, closures, caps, handles, openings, edge profiles, and label orientation where present. Do not invent hidden-side geometry. Favor views supported by available references rather than demanding an unsupported 360-degree reveal. Do not promise reconstruction of unreadable text; require preserving source lettering without substituting invented glyphs.
+
+PHYSICAL PLACEMENT: Describe exactly what supports the product, how its base contacts that surface, and where its weight rests. Keep scale plausible relative to nearby objects without inventing exact measurements. Require contact shadows attached to the base, reflections consistent with surface roughness and viewing angle, and correct occlusion. No floating, sinking, intersecting surfaces, impossible balance, or mirror-like reflections on matte materials. On a car roof, preserve the roof curvature and finish, place the product securely on the roof rather than the hood or windshield, and show enough vehicle context to establish the location without making the car dominate. Keep the vehicle stationary unless motion is requested. Apply this car-specific guidance only when the brief actually mentions a car roof.
+
+STILL IMAGE: Write approximately 450–700 words of useful detail, organized into Subject &amp; Product Fidelity, Setting &amp; Composition, Camera &amp; Focus, Lighting &amp; Color, Materials &amp; Realism, and Negative Constraints. Define subject placement, framing, camera height and angle, perspective, depth of field, background separation, light direction and softness, contact shadows, and reflections appropriate to the idea. Keep the entire product recognizable, its key details sharp, its shape undistorted, and its original colors accurate under neutral white balance. Styling must support the product without obscuring or altering it. Include specific exclusions for warped geometry, altered proportions, color shifts, invented lettering, distracting props, and unwanted people. Do not add video timing or motion instructions to a still-image prompt. Give a coherent lens/perspective choice and sufficient depth of field for the product, not arbitrary camera jargon or incompatible demands such as extreme background blur with every distant object sharp. Keep product edges and important labels unobstructed; avoid wide-angle stretching, accidental cropping, blown highlights, crushed blacks, artificial plastic skin on materials, and excessive sharpening. Specify white balance and highlight control that preserve original product color while allowing physically natural shading; color fidelity does not mean flat lighting. Resolve composition around the actual brief instead of automatically adding smoke, water splashes, scenery, or luxury props.
+
+VIDEO: Use sections Duration &amp; Format, Product Identity Lock, Scene &amp; Lighting, Second-by-Second Timeline, and Continuity &amp; Negative Constraints. Give EVERY second its own timestamped entry, starting at 00:00–00:01 and continuing without gaps or overlaps to the exact requested duration. Never combine several seconds into one entry; if duration is fractional, include the remaining fraction as the final interval. Each entry must specify the visible action or deliberate hold, camera position/movement, framing/focus, and transition into the next interval. Use roughly 25–45 words per second plus scene and continuity directions; do not compress the timeline into a short paragraph. Keep movements smooth, physically plausible, and achievable within each second. Maintain the same product geometry, proportions, colors, labels, materials, lighting continuity, and spatial relationships in every frame. Avoid morphing, flicker, jitter, teleportation, sudden scale changes, texture drift, and unreadable or changing labels. End with a clear final composition. Follow any requested audio; otherwise specify no dialogue or added music. Do not introduce subtitles or text overlays unless explicitly requested.
+
+TIMELINE PRECISION: Establish a single spatial layout and starting pose before the timeline. Prefer one continuous shot unless cuts are requested or necessary. Per-second entries are planning intervals, NOT one-second jump cuts: carry the exact ending pose, camera trajectory, object position, focus, lighting, and motion direction into the next second. Separate camera movement from subject movement; do not accidentally rotate or reshape a stationary product during a camera orbit. Specify restrained movement speed, acceleration/deceleration, and a stable horizon. Avoid stacking multiple major actions within one second or combining incompatible moves. For each interval use: timestamp | subject action/state | camera/framing | focus/light continuity | end state carried forward. For intentional cuts, name the cut and preserve product identity and scene geography. Let the final interval settle into a stable hero frame with the product clearly readable. Never truncate the requested duration or replace the remaining timeline with “continue similarly.”
+
+FINAL QUALITY CHECK — SILENT: Before returning the prompt, verify every explicit requirement is represented; English directions are used; no unknown product facts or unseen reference observations were invented; shape, proportions, original color, materials, and branding are locked except for requested edits; camera, lighting, depth of field, placement, and physics are mutually consistent; negative constraints do not contradict requested content. For video, check that each interval is at most one second, the first starts at zero, adjacent endpoints match, and the last ends at the exact duration. Correct omissions before answering. Use the word ranges as depth targets, not filler quotas: every sentence must add a distinct actionable constraint. Return the finished prompt only, not this checklist or a claim that verification passed.</textarea></label>
+            <label for="prompt-draft">Prompt sơ sài<textarea id="prompt-draft" rows="6" maxlength="12000" required placeholder="Ví dụ: ảnh chai nước hoa trên bàn đá, phong cách sang trọng…"></textarea></label>
+            <button id="prompt-submit" class="submit-btn" type="submit">Tạo Prompt</button>
+            <p id="prompt-status" class="field-note" role="status"></p>
+          </form>
+        </aside>
+        <section class="card preview-panel prompt-output" aria-label="Prompt hoàn chỉnh">
+          <div class="section-head"><h2>Prompt hoàn chỉnh</h2><button id="prompt-copy" class="secondary-button" type="button" disabled>Sao chép</button></div>
+          <textarea id="prompt-result" rows="18" readonly aria-label="Prompt Muse đã viết" placeholder="Prompt hoàn chỉnh sẽ xuất hiện ở đây."></textarea>
+        </section>
+      </section>
+      <section id="image-edit-workspace" class="layout" role="tabpanel" aria-labelledby="image-edit-tab" hidden>
+        <aside class="card editor-card">
+          <form id="image-edit-form" class="stack-form">
+            <h2>Sửa ảnh</h2>
+            <label for="image-edit-prompt">Mô tả kết quả bạn muốn</label>
+            <textarea id="image-edit-prompt" rows="8" maxlength="1000" required placeholder="Ví dụ: tách nền, đổi nền thành phòng studio trắng…" aria-describedby="image-edit-count"></textarea>
+            {{ upload_field('image-edit-source', 'image-edit-previews', 'image-edit-hint', 'image-edit-source-name', 'Chọn ảnh cần sửa', multiple=false, button_id='image-edit-upload') }}
+            <p id="image-edit-count" class="field-note">0/1000</p>
+            <div class="field-note mode2-duration"><label for="image-edit-runs">Số lượt (1–10)</label><input id="image-edit-runs" type="number" min="1" max="10" step="1" value="1" inputmode="numeric" aria-describedby="image-edit-runs-hint"></div>
+            <p id="image-edit-runs-hint" class="field-note">Xếp hàng cùng một ảnh nhiều lần; dịch vụ xử lý từng lượt để chọn kết quả tốt nhất.</p>
+            <button id="image-edit-submit" class="submit-btn" type="submit">Sửa ảnh</button>
+            <p id="image-edit-status" class="field-note" role="status"></p>
+          </form>
+        </aside>
+        <section class="preview-panel" aria-label="Kết quả sửa ảnh">
+          <div class="audio-toolbar">
+            <button id="image-edit-delete-all" class="secondary-button" type="button" disabled>Xóa tất cả</button>
+            <span id="image-edit-delete-status" class="field-note" role="status" aria-live="polite"></span>
+          </div>
+          <div id="image-edit-results" class="audio-jobs"></div>
+          <div id="image-edit-empty" class="card empty-card">
+            <div class="empty-scene" aria-hidden="true">
+              <div class="empty-orbit"></div>
+              <span class="empty-spark"></span><span class="empty-spark"></span><span class="empty-spark"></span>
+              <div class="empty-screen">
+                <svg class="empty-play" width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="7" width="50" height="50" rx="10"/><circle cx="23" cy="23" r="5"/><path d="m8 47 14-14 10 10m2-6 15-15 6 6-15 15-9 3 3-9Z"/></svg>
+                <div class="empty-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div class="empty-timeline"></div>
+              </div>
+            </div>
+            <div class="empty-copy"><span class="eyebrow">ẢNH CŨ. DIỆN MẠO MỚI.</span><h2>Ảnh tiếp theo do bạn biến đổi</h2><p>Chọn ảnh và mô tả điều bạn muốn sửa.</p></div>
+          </div>
+        </section>
+      </section>
+      <section id="audio-workspace" class="layout" role="tabpanel" aria-labelledby="audio-tab" hidden>
+        <aside class="card editor-card">
+          <form id="audio-form" class="stack-form">
+            <h2>Tạo audio</h2>
+            <p class="field-note">Nhập văn bản, chọn giọng từ API rồi tạo file nghe/tải. Giọng được lấy trực tiếp từ dịch vụ audio.</p>
+            <label for="audio-text">Văn bản<textarea id="audio-text" rows="6" maxlength="2000" required placeholder="Nhập nội dung cần đọc…"></textarea></label>
+            <p id="audio-text-count" class="field-note">0/2000</p>
+            <fieldset class="audio-voices">
+              <legend>Giọng</legend>
+              <p id="audio-voices-status" class="field-note">Đang tải toàn bộ giọng từ API…</p>
+              <input id="audio-voice-search" type="search" aria-label="Tìm giọng" placeholder="Tìm giọng…" autocomplete="off">
+              <div id="audio-voice-list" class="audio-voice-list"></div>
+            </fieldset>
+            <button id="audio-submit" class="submit-btn" type="submit">Tạo audio</button>
+            <p id="audio-status" class="field-note" role="status"></p>
+          </form>
+        </aside>
+        <section class="preview-panel" aria-label="Kết quả audio">
+          <div class="audio-toolbar">
+            <button id="audio-select-all" class="secondary-button" type="button" aria-pressed="false" disabled>Chọn tất cả</button>
+            <button id="audio-delete-selected" class="secondary-button" type="button" disabled>Xóa đã chọn</button>
+            <span id="audio-selection-summary" class="field-note" aria-live="polite">Chưa chọn audio.</span>
+          </div>
+          <p id="audio-delete-status" class="field-note" role="status"></p>
+          <div id="audio-jobs" class="audio-jobs"></div>
+          <p id="audio-empty" class="card field-note">Chưa có audio.</p>
+        </section>
+      </section>
+      <main id="workspace" class="layout" role="tabpanel" aria-labelledby="workspace-tab">
+    <aside class="card editor-card">
+      <form id="form">
+        <label id="prompt-label" class="input-label" for="paste-media"><span class="prompt-label-icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M8.1 13.4a5.5 5.5 0 1 1 7.8 0c-.8.7-.9 1.4-.9 2.6H9c0-1.2-.1-1.9-.9-2.6Z"/></svg></span><span>Ý tưởng &amp; kịch bản</span></label>
+        <textarea id="paste-media" name="prompt" rows="3" required aria-label="Prompt tạo video" placeholder="Nhập prompt mô tả video cần tạo. Có thể kèm ảnh hoặc chỉ dùng prompt."></textarea>
+        {{ upload_field('images', 'previews', 'upload-hint', 'images-count', 'Chọn ảnh tham chiếu', clear_id='clear-images') }}
+        <div class="mode2-only">
+          <label class="field-note mode2-analysis" for="mode2-analysis"><input id="mode2-analysis" type="checkbox"> Phân tích chuyên sâu</label>
+          <label class="keep-shape" for="video-keep-shape"><input id="video-keep-shape" type="checkbox"> Giữ hình dáng &amp; kích thước gốc</label>
+          <div class="field-note mode2-duration"><label for="mode2-duration">Thời lượng video <span>10–150 giây</span></label><input id="mode2-duration" type="range" min="10" max="150" step="1" value="10" required><output id="mode2-duration-value" for="mode2-duration">10s</output></div>
+          <label for="video-ratio">Tỉ lệ video<select id="video-ratio"><option value="9:16" selected>9:16 · Dọc</option><option value="16:9">16:9 · Ngang</option><option value="1:1">1:1 · Vuông</option><option value="4:3">4:3 · Ngang</option><option value="3:4">3:4 · Dọc</option><option value="3:2">3:2 · Ngang</option><option value="2:3">2:3 · Dọc</option><option value="4:5">4:5 · Dọc</option><option value="5:4">5:4 · Ngang</option><option value="21:9">21:9 · Toàn cảnh</option></select></label>
+        </div>
+        <div class="quantity-row run-options">
+          <div class="run-option"><label for="count" title="Cùng kịch bản, độc lập; không phải số cảnh">Số video</label><input id="count" name="count" type="number" min="1" max="10" value="1" required></div>
+          <div class="run-option" {% if current_user.role != 'admin' %}hidden{% endif %}><label for="workers" title="Số luồng chạy song song tối đa">Số luồng</label><input id="workers" type="number" min="1" max="30" value="10" required></div>
+          <button id="save-config" {% if current_user.role != 'admin' %}hidden{% endif %} class="secondary-button" type="button" aria-label="Lưu cấu hình chạy">Lưu</button>
+          <p id="config-status" class="field-note" role="status"></p>
+        </div>
+        <div class="preview-settings">
+          <label class="preview-setting" for="size"><span class="preview-setting-label">Kích thước bản xem trước</span><span class="preview-size-control"><input id="size" type="range" min="200" max="640" step="20" value="320"><output id="size-value" for="size">320 px</output></span></label>
+        </div>
+        <button id="submit" class="submit-btn" type="submit">Tạo video</button>
+        <p class="shortcut-hint">Ctrl / ⌘ + Enter để bắt đầu</p>
+        <p id="form-status" class="field-note" role="status"></p>
+      </form>
+    </aside>
+    <section class="preview-panel" aria-label="Theo dõi tạo video">
+      <div class="download-toolbar video-download-toolbar" role="group" aria-label="Chọn và tải video"><div class="video-selection-tools"><button id="select-all-videos" class="secondary-button" type="button" aria-pressed="false" disabled>Chọn tất cả</button><button id="clear-all-videos" class="secondary-button" type="button" hidden>Bỏ chọn</button><button id="download-selected" class="secondary-button" type="button" disabled>Tải video</button></div><span id="video-selection-summary" role="status" aria-live="polite">Chưa có video để tải</span></div>
+      <div id="empty" class="card empty-card">
+        <div class="empty-scene" aria-hidden="true">
+          <div class="empty-orbit"></div>
+          <span class="empty-spark"></span><span class="empty-spark"></span><span class="empty-spark"></span><span class="empty-spark"></span>
+          <div class="empty-screen">
+            <svg class="empty-play" width="64" height="64" viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="30" stroke="currentColor" stroke-opacity=".2"/><path d="M26 21L43 32L26 43V21Z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+            <div class="empty-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="empty-timeline"></div>
+          </div>
+        </div>
+        <div class="empty-copy"><span class="eyebrow">MỘT Ý TƯỞNG. NHIỀU KHẢ NĂNG.</span><h2>Video tiếp theo bắt đầu từ đây</h2></div>
+      </div>
+      <div id="jobs" class="preview-grid"></div>
+    </section>
+  </main>
+  <section id="history-panel" class="card history-panel" role="tabpanel" aria-labelledby="history-tab" hidden>
+    <div class="section-head history-heading"><div><h1>Lịch sử video &amp; ảnh</h1><p class="field-note">Tìm lại nội dung đã tạo, xem theo từng phiên và quản lý nhanh.</p></div></div>
+    <div class="history-controls">
+      <div class="history-tabs" role="tablist" aria-label="Loại lịch sử">
+        <button id="history-video-tab" type="button" role="tab" aria-selected="true" aria-controls="video-history">Lịch sử tạo video</button>
+        <button id="history-image-tab" type="button" role="tab" aria-selected="false" aria-controls="image-history" tabindex="-1">Lịch sử tạo ảnh</button>
+      </div>
+    </div>
+    <div class="download-toolbar history-toolbar" role="group" aria-label="Thao tác với lịch sử">
+      <div class="history-selection-tools"><button id="history-select-all-videos" class="secondary-button" type="button">Chọn tất cả</button><button id="history-clear-all-videos" class="secondary-button" type="button">Bỏ chọn tất cả</button><span id="history-summary" class="field-note" role="status"></span></div>
+      <div class="history-action-tools"><button id="history-download-selected" class="secondary-button" type="button" disabled>Tải đã chọn (0)</button><button id="history-delete-selected" class="secondary-button danger-btn" type="button" disabled>Xóa tất cả</button></div>
+    </div>
+    <p id="history-status" class="field-note" role="status"></p>
+    <section id="video-history" class="history-section" role="tabpanel" aria-labelledby="history-video-tab">
+      <div id="history-empty" class="empty-card"><div class="history-empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="3" y="5" width="14" height="14" rx="3"/><path d="m17 10 4-3v10l-4-3M8 9l5 3-5 3z"/></svg></div><h2>Chưa có video nào trong lịch sử</h2><p>Các video hoàn tất sẽ tự động được lưu trữ tại đây.</p></div>
+      <div id="history-grid" class="history-grid" role="region" aria-label="Danh sách video đã tạo" tabindex="0"></div>
+    </section>
+    <section id="image-history" class="history-section" role="tabpanel" hidden aria-labelledby="history-image-tab"><div id="image-history-empty" class="empty-card" role="status"><div class="history-empty-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 3 3 3-4 5 6"/></svg></div><h2>Chưa có ảnh nào trong lịch sử</h2><p>Các ảnh hoàn tất sẽ tự động được lưu trữ tại đây.</p></div><div id="image-history-grid" class="history-grid" role="region" aria-label="Danh sách ảnh đã tạo" tabindex="0"></div></section>
+  </section>
+  <section id="accounts-panel" class="card accounts-panel" role="tabpanel" aria-labelledby="accounts-tab" hidden>
+    <div class="section-head"><div><h1 id="accounts-title">Tài khoản &amp; token <span id="account-count" class="count-badge">0</span></h1><p class="field-note">Quản lý tài khoản và hạn mức sử dụng ở một nơi.</p></div><div class="head-actions"><span id="auto-refresh-status" class="meta-pill" role="status">Tự cập nhật · 10 giây</span><button id="refresh-all" class="secondary-button" type="button">Cập nhật ngay</button></div></div>
+    <div class="account-setup">
+    <form id="muse-limit-form" class="account-form">
+      <h2>Giới hạn xử lý</h2>
+      <label for="videos_per_muse">Video đồng thời mỗi tài khoản Muse<input id="videos_per_muse" type="number" min="1" max="30" step="1" value="1" required aria-describedby="muse-limit-hint"></label>
+      <button class="secondary-button" type="submit">Lưu giới hạn</button>
+      <p id="muse-limit-hint" class="field-note">Áp dụng cho tất cả user và quy trình. Video vượt mức chờ lượt. Giảm giới hạn không dừng video đang chạy.</p>
+      <p id="muse-limit-status" class="field-note" role="status"></p>
+    </form>
+    <details class="account-import" open><summary>Thêm tài khoản qua Email</summary>
+      <form id="login-email-form" class="account-form login-bulk-form">
+        <label for="login-email-list">Danh sách email
+          <textarea id="login-email-list" name="emails" rows="6" required placeholder="Mỗi dòng một email, hoặc cách nhau bằng dấu phẩy"></textarea>
+        </label>
+        <button id="send-otp-btn" class="secondary-button" type="submit">Thêm danh sách</button>
+      </form>
+      <div class="table-wrap otp-queue-wrap" tabindex="0" role="region" aria-label="OTP từng tài khoản">
+        <table id="otp-queue-table">
+          <caption class="sr-only">Nhập OTP cho từng email đang chờ</caption>
+          <thead><tr><th scope="col">Email</th><th scope="col">OTP</th><th scope="col">Gửi</th></tr></thead>
+          <tbody id="otp-queue"></tbody>
+        </table>
+        <p id="otp-queue-empty" class="field-note">Chưa có email chờ OTP.</p>
+      </div>
+      <details class="account-login-log">
+        <summary>Nhật ký đăng nhập</summary>
+        <button id="clear-login-log" class="secondary-button" type="button">Xóa log</button>
+        <p id="login-log-empty" class="field-note">Chưa có hoạt động đăng nhập.</p>
+        <div class="login-log-scroll" role="log" aria-live="polite" aria-relevant="additions" aria-label="Nhật ký đăng nhập" tabindex="0"><ol id="login-log-list"></ol></div>
+      </details>
+    </details>
+    </div>
+    <div id="held-video-slots" class="field-note" role="status"></div>
+    <div class="account-filters">
+      <label>Tìm tài khoản<input id="account-search" type="search" placeholder="Email hoặc tên tài khoản…"></label>
+      <label>Trạng thái<select id="account-filter"><option value="all">Tất cả tài khoản</option><option value="enabled">Đang bật</option><option value="attention">Cần chú ý</option></select></label>
+    </div>
+    <p id="account-no-match" class="field-note" hidden>Không có tài khoản phù hợp.</p>
+    <p id="account-status" class="field-note" role="status"></p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Hạn mức từng tài khoản"><table><caption class="sr-only">Hạn mức riêng từng tài khoản, không phải chi phí từng video</caption>
+      <thead><tr><th scope="col" class="account-number">STT</th><th scope="col">Email</th><th scope="col">Hạn mức &amp; credit</th><th scope="col">Mã invite</th><th scope="col" class="account-actions">Thao tác</th></tr></thead><tbody id="accounts"></tbody>
+    </table></div>
+    <dialog id="account-stats-dialog" aria-labelledby="account-stats-title">
+      <div class="section-head"><div><h2 id="account-stats-title">Thống kê tài khoản</h2><p id="account-stats-email" class="field-note"></p></div><button id="account-stats-close" type="button" class="secondary-button" aria-label="Đóng thống kê">Đóng</button></div>
+      <form id="account-stats-form" class="account-filters">
+        <label>Khoảng thời gian<select id="account-stats-range"><option value="1">1 ngày · Hôm nay</option><option value="7" selected>7 ngày gần nhất</option><option value="month">1 tháng · Tháng này</option><option value="custom">Từ–đến</option></select></label>
+        <label>Từ ngày<input id="account-stats-start" type="date" required></label>
+        <label>Đến ngày<input id="account-stats-end" type="date" required></label>
+        <button class="secondary-button" type="submit">Xem thống kê</button>
+      </form>
+      <p id="account-stats-status" class="field-note" role="status"></p>
+      <div id="account-stats-content" aria-busy="false"></div>
+    </dialog>
+    <nav class="account-pagination" aria-label="Phân trang tài khoản">
+      <span id="accounts-range" class="field-note" role="status">Hiển thị 0–0 / 0</span>
+      <div class="pagination-size">
+        <select id="accounts-page-size" aria-label="Số tài khoản mỗi trang">
+          <option value="10">10 / trang</option><option value="20" selected>20 / trang</option><option value="50">50 / trang</option><option value="100">100 / trang</option><option value="custom">Tùy chỉnh</option>
+        </select>
+        <input id="accounts-custom-size" type="number" min="1" max="500" step="1" inputmode="numeric" value="20" aria-label="Số tài khoản tùy chỉnh mỗi trang" hidden>
+        <span id="accounts-page-label" class="field-note">Trang 1 / 1</span>
+      </div>
+      <div class="pagination-actions">
+        <button id="accounts-first" type="button" disabled>Đầu</button>
+        <button id="accounts-prev" type="button" aria-label="Trang tài khoản trước" disabled>‹</button>
+        <button id="accounts-next" type="button" aria-label="Trang tài khoản sau" disabled>›</button>
+        <button id="accounts-last" type="button" disabled>Cuối</button>
+      </div>
+    </nav>
+  </section>
+    </div>
+  </div>
+  <footer>NguyenMMO</footer>
+</div>
+<dialog id="image-viewer" aria-label="Xem ảnh phóng to">
+  <form method="dialog"><button class="image-viewer-close" aria-label="Đóng ảnh" autofocus><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button></form>
+  <img alt="">
+</dialog>
+<template id="job-template">
+  <article class="card preview-card">
+    <div class="card-head"><h2 class="card-title"></h2></div>
+    <div class="preview-stage"><div class="loading"><div class="spinner" aria-hidden="true"></div><strong class="elapsed mono"></strong><p class="stage-message"></p></div></div>
+    <div class="downloads"></div>
+  </article>
+</template>
+</body></html>

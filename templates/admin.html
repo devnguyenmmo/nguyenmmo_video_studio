@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token }}">
+  <title>Quản trị · NguyenMMO</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=118"><link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}?v=8">
+  <script src="{{ url_for('static', filename='sidebar.js') }}?v=2" defer></script>
+  <script src="{{ url_for('static', filename='auth.js') }}?v=4" defer></script>
+</head>
+<body data-page="admin">
+<div class="shell admin-shell">
+  <header class="nav-wrap"><nav class="nav-pill" aria-label="Điều hướng chính"><div class="brand-group"><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="brand" href="/"><span class="brand-logo">N</span><span>NguyenMMO <small>VIDEO STUDIO</small></span></a></div><div class="head-actions admin-nav-actions"><a class="admin-nav-link" href="/"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m10 7-5 5 5 5M5 12h14"/></svg><span>Về studio</span></a><span class="admin-nav-divider" aria-hidden="true"></span><a class="admin-nav-link" href="/password"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span>Đổi mật khẩu</span></a><button class="admin-nav-link admin-logout" type="button" data-logout><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v16h4m6-12 4 4-4 4m-6-4h10"/></svg><span>Đăng xuất</span></button></div></nav></header>
+  <div class="workspace-shell">
+    {% set admin_page = true %}{% include 'sidebar.html' %}
+    <main class="content-column">
+    <div class="admin-heading">
+      <div class="admin-heading-copy"><h1>Người dùng <span>&amp; lượt tạo</span></h1></div>
+      <button id="refresh-users" class="admin-refresh" type="button"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5M4 17v-5h5m-4-4a8 8 0 0 1 13-3l2 2M4 17l2 2a8 8 0 0 0 13-3"/></svg><span>Làm mới</span></button>
+    </div>
+    <p id="admin-message" class="form-feedback" role="status" aria-live="polite" hidden></p>
+    <section class="admin-analytics" aria-labelledby="analytics-title">
+      <div class="section-head"><div><span class="eyebrow">TỔNG QUAN HOẠT ĐỘNG</span><h2 id="analytics-title">Thống kê tạo nội dung</h2></div><span class="meta-pill">Múi giờ Việt Nam · UTC+7</span></div>
+      <form id="analytics-filters" class="analytics-filters">
+        <label>Từ ngày<input name="start" type="date" required></label><label>Đến ngày<input name="end" type="date" required></label>
+        <label>Nhóm theo<select name="group"><option value="day">Ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></label>
+        <label>Người dùng<select name="user" id="analytics-user"><option value="0">Toàn bộ người dùng</option></select></label>
+        <button class="secondary-button" type="submit">Áp dụng</button>
+      </form>
+      <p id="analytics-message" class="form-feedback" role="status" hidden></p>
+      <div id="analytics-charts" class="analytics-charts"></div>
+      <details class="analytics-detail"><summary>Bảng số liệu tổng hợp</summary>
+      <div class="table-wrap analytics-summary" tabindex="0" role="region" aria-label="Bảng thống kê tổng hợp"><table><caption>Thống kê tổng hợp trong khoảng đã chọn</caption><thead><tr><th scope="col">Chỉ số</th><th scope="col">Giá trị</th></tr></thead><tbody id="analytics-stats" aria-live="polite"></tbody></table></div></details>
+      <p class="field-note">Tính theo ngày tạo tác vụ, không phải ngày hoàn tất. Tỷ lệ thành công chỉ tính tác vụ đã kết thúc. Số tệp gồm cả bản nháp; lượt tính phí khác số tác vụ (admin có thể dùng 0 lượt). Tác vụ cũ đã xóa có thể thiếu loại hoặc trạng thái.</p>
+      <details class="card analytics-detail" open><summary>Theo thời gian · lượt tạo &amp; tài khoản mới</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Thống kê theo thời gian"><table><caption class="sr-only">Thống kê theo thời gian trong khoảng đã chọn</caption><thead id="analytics-period-head"></thead><tbody id="analytics-periods"></tbody></table></div></details>
+      <details class="card analytics-detail" open><summary>Chi tiết từng người dùng</summary><div class="table-wrap" tabindex="0" role="region" aria-label="Thống kê từng người dùng"><table><caption class="sr-only">Thống kê từng người dùng trong khoảng đã chọn</caption><thead id="analytics-people-head"></thead><tbody id="analytics-people"></tbody></table></div></details>
+    </section>
+    <div class="admin-layout">
+      <aside class="admin-settings">
+        <details class="card admin-setting"><summary>Quyền mặc định cho user mới</summary><form id="default-permissions-form" class="stack-form"><fieldset class="permission-options"><legend>Chức năng được sử dụng</legend>{% for key, label in studio_features.items() %}<label><input type="checkbox" name="permissions" value="{{ key }}"> {{ label }}</label>{% endfor %}</fieldset><p class="field-note">Áp dụng khi đăng ký hoặc admin tạo user. Không đổi quyền user hiện có.</p><button class="secondary-button" type="submit">Lưu quyền mặc định</button></form></details>
+        <details class="card admin-setting"><summary>Chế độ đăng ký</summary><form id="registration-form" class="stack-form"><label>Chế độ đăng ký<select name="mode"><option value="pending">Chờ admin duyệt</option><option value="active">Đăng nhập được ngay</option></select></label><p class="field-note">User mới có 0 lượt. Chỉ admin được cộng lượt. Không thay đổi tài khoản đã đăng ký.</p><button class="secondary-button" type="submit">Lưu chế độ</button></form></details>
+        <details class="card admin-setting"><summary>Tạo tài khoản mới</summary><form id="create-user-form" class="stack-form"><label>Tên đăng nhập<input name="username" autocomplete="off" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required></label><label>Mật khẩu<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required></label><label>Cấp lượt ban đầu<input name="credits" type="number" min="0" max="1000000" step="1" value="0" required></label><label>Trạng thái<select name="status"><option value="active">Hoạt động ngay</option><option value="pending">Chờ duyệt</option></select></label><button class="submit-btn" type="submit">Tạo user<i class="button-spinner" aria-hidden="true"></i></button></form></details>
+      </aside>
+      <section class="card users-section" aria-labelledby="users-title"><div class="section-head"><h2 id="users-title">Danh sách người dùng</h2><span id="user-count" class="count-badge">0</span></div><div class="user-filters"><input id="user-search" type="search" placeholder="Tìm tên đăng nhập…" aria-label="Tìm người dùng"><select id="user-filter" aria-label="Lọc trạng thái"><option value="">Tất cả trạng thái</option><option value="pending">Chờ duyệt</option><option value="active">Hoạt động</option><option value="blocked">Bị khóa</option><option value="rejected">Từ chối</option></select></div><div class="table-wrap" tabindex="0" role="region" aria-label="Danh sách người dùng"><table class="users-table"><thead><tr><th>Tài khoản</th><th>Trạng thái</th><th>Đã cấp / dùng</th><th>Giữ / còn</th><th>Thao tác</th></tr></thead><tbody id="users-body"></tbody></table></div><p id="users-empty" class="field-note" hidden>Không có người dùng phù hợp.</p></section>
+    </div>
+    <section class="card admin-history"><h2>Lượt đã gửi đang giữ chỗ</h2><p class="field-note">Chỉ xử lý khi job đã dừng và đã xác minh kết quả. Hoàn lượt hoặc ghi nhận đã dùng cần lý do.</p><div id="held-list" class="event-list"></div></section>
+    <section class="card admin-history"><h2>Lịch sử quản trị</h2><p class="field-note">100 thao tác gần nhất. Số lượt được cộng thêm, không ghi đè số dư.</p><div id="events-list" class="event-list"></div></section>
+    </main>
+  </div>
+  <footer>NguyenMMO · Quản trị <span>{{ current_user.username }}</span></footer>
+</div>
+<dialog id="user-dialog" class="card management-dialog" aria-labelledby="dialog-title"><form id="user-action-form" class="stack-form"><div class="section-head"><h2 id="dialog-title"></h2><button type="button" id="close-dialog" class="text-button" aria-label="Đóng">×</button></div><p id="dialog-description" class="field-note"></p><label id="amount-label">Số lượt cộng thêm<input name="amount" type="number" min="1" max="1000000" step="1" value="10"></label><label id="reset-label">Mật khẩu mới<input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128"></label><label id="note-label">Lý do đã xác minh<input name="note" minlength="5" maxlength="500"></label><fieldset id="user-permissions" class="permission-options" hidden disabled><legend>Chức năng được sử dụng</legend>{% for key, label in studio_features.items() %}<label><input type="checkbox" name="permissions" value="{{ key }}"> {{ label }}</label>{% endfor %}</fieldset><p id="dialog-message" class="form-feedback" role="status" hidden></p><button class="submit-btn" type="submit">Xác nhận<i class="button-spinner" aria-hidden="true"></i></button></form></dialog>
+</body></html>

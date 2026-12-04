@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{{ 'Đăng ký' if page == 'register' else 'Đổi mật khẩu' if page == 'password' else 'Đăng nhập' }} · NguyenMMO</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}?v=118">
+  <link rel="stylesheet" href="{{ url_for('static', filename='auth.css') }}?v=5">
+  <script src="{{ url_for('static', filename='auth.js') }}?v=2" defer></script>
+  {% if page == 'password' %}<script src="{{ url_for('static', filename='sidebar.js') }}?v=2" defer></script>{% endif %}
+</head>
+<body class="{{ 'password-page' if page == 'password' else 'auth-page' }}" data-page="{{ page }}">
+  {% if page == 'password' %}
+  <div class="shell">
+    <header class="nav-wrap"><nav class="nav-pill" aria-label="Điều hướng chính"><div class="brand-group"><button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><a class="brand" href="/">NguyenMMO <small>VIDEO STUDIO</small></a></div></nav></header>
+    <div class="workspace-shell">
+      {% include 'sidebar.html' %}
+      <main class="content-column">
+  {% else %}
+  <div class="auth-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+  <header class="auth-header"><a class="brand" href="/"><span class="brand-logo">N</span><span>NguyenMMO <small>VIDEO STUDIO</small></span></a></header>
+  <main class="auth-layout">
+    <section class="auth-intro"><span class="eyebrow">KHÔNG GIAN SÁNG TẠO CỦA BẠN</span><h1>Một ý tưởng.<br><span>Nhiều khả năng.</span></h1><p>Từ kịch bản và hình ảnh đến video của riêng bạn. Mọi tác vụ, mọi khoảnh khắc — trong một không gian.</p><div class="auth-art" aria-hidden="true"><div class="auth-frame back"></div><div class="auth-frame front"><span class="brand-logo">N</span><span class="auth-play">▷</span><div class="auth-lines"><i></i><i></i><i></i></div></div></div></section>
+  {% endif %}
+    <section class="card auth-card" aria-labelledby="auth-title" data-registration="{{ registration|default('pending') }}">
+      <span class="eyebrow">NGUYENMMO STUDIO</span>
+      <h2 id="auth-title">{{ 'Tạo tài khoản' if page == 'register' else 'Đổi mật khẩu' if page == 'password' else 'Chào mừng trở lại' }}</h2>
+      <p class="auth-subtitle">{% if page == 'register' %}{{ 'Đăng ký và đăng nhập ngay.' if registration == 'active' else 'Tài khoản được sử dụng sau khi admin duyệt.' }} Lượt tạo video do admin cấp.{% elif page == 'password' %}Mật khẩu mới cần ít nhất 8 ký tự. Sau khi đổi, đăng nhập lại để tiếp tục.{% else %}Đăng nhập để tiếp tục tạo video của bạn.{% endif %}</p>
+      {% if page != 'password' %}<nav class="auth-switch" aria-label="Tài khoản"><a href="/login" {% if page == 'login' %}aria-current="page"{% endif %}>Đăng nhập</a><a href="/register" {% if page == 'register' %}aria-current="page"{% endif %}>Đăng ký</a></nav>{% endif %}
+      <form id="auth-form" class="stack-form">
+        {% if page != 'password' %}<label>Tên đăng nhập<input name="username" autocomplete="username" minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]+" required autofocus placeholder="Tên đăng nhập của bạn"></label>{% endif %}
+        <label>{{ 'Mật khẩu mới' if page == 'password' else 'Mật khẩu' }}<span class="password-field"><input id="password" name="password" type="password" autocomplete="{{ 'current-password' if page == 'login' else 'new-password' }}" {% if page != 'login' %}minlength="8"{% endif %} maxlength="128" required placeholder="{{ 'Nhập mật khẩu' if page == 'login' else 'Ít nhất 8 ký tự' }}"><button type="button" data-toggle-password="password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button></span></label>
+        <label id="confirm-label" {% if page == 'login' %}hidden{% endif %}>Xác nhận mật khẩu<input name="confirm" type="password" autocomplete="new-password" minlength="8" maxlength="128" required {% if page == 'login' %}disabled{% endif %}></label>
+        <p id="auth-message" class="form-feedback" role="status" aria-live="polite" hidden></p>
+        <button class="submit-btn" type="submit"><span>{{ 'Tạo tài khoản' if page == 'register' else 'Lưu mật khẩu mới' if page == 'password' else 'Đăng nhập' }}</span><i class="button-spinner" aria-hidden="true"></i></button>
+      </form>
+      {% if page != 'password' %}<p class="auth-footnote" {% if page == 'login' %}hidden{% endif %}>Không cần email hay OTP. Quên mật khẩu? Liên hệ admin để đặt lại.</p>{% endif %}
+    </section>
+  </main>
+  {% if page == 'password' %}</div>{% endif %}
+  <footer class="auth-footer">NguyenMMO · Video Studio</footer>
+  {% if page == 'password' %}</div>{% endif %}
+</body>
+</html>

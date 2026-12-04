@@ -1,0 +1,43 @@
+    <aside id="sidebar" class="sidebar" aria-label="Studio">
+      <button id="sidebar-close" type="button" aria-label="Đóng menu">×</button>
+      <button id="sidebar-inner-toggle" class="sidebar-toggle" type="button" aria-label="Mở menu" aria-controls="sidebar" aria-expanded="false" title="Mở menu"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <p class="sidebar-label">Không gian làm việc</p>
+      {% if admin_page|default(false) or page|default('') == 'password' %}
+      <nav class="sidebar-studio-links" aria-label="Studio">
+        <a class="admin-nav-link" href="/#workflow-panel" {% if not can_use('workflow') %}hidden{% endif %} title="Quy trình"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/></svg><span>Quy trình</span></a>
+        <a class="admin-nav-link" href="/" {% if not can_use('video') %}hidden{% endif %} title="Tạo video"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg><span>Tạo video</span></a>
+        <a class="admin-nav-link" href="/#image-workspace" {% if not can_use('image') %}hidden{% endif %} title="Tạo ảnh"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 5-5 4 4 4-6 5 7M8 7h.01"/></svg><span>Tạo ảnh</span></a>
+        <a class="admin-nav-link" href="/#prompt-workspace" {% if not can_use('prompt') %}hidden{% endif %} title="Tạo Prompt"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Tạo Prompt</span></a>
+        <a class="admin-nav-link" href="/#audio-workspace" {% if not can_use('audio') %}hidden{% endif %} title="Tạo audio"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l12-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Tạo audio</span></a>
+        <a class="admin-nav-link" href="/#history-panel" title="Lịch sử"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-1v5l3 2"/></svg><span>Lịch sử</span></a>
+        <a class="admin-nav-link" href="/#accounts-panel" title="Tài khoản &amp; token"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-2h5m-2.5-2.5v5"/></svg><span>Tài khoản &amp; token</span></a>
+      </nav>
+      {% else %}
+      <div class="workspace-tabs" role="tablist" aria-label="Các phần của studio" aria-orientation="vertical">
+        <button id="workflow-tab" {% if not can_use('workflow') %}hidden{% endif %} title="Quy trình" type="button" role="tab" aria-selected="false" aria-controls="workflow-panel" tabindex="-1"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M10 6.5h4a3 3 0 0 1 3 3V14"/></svg><span>Quy trình</span></button>
+        <button id="workspace-tab" {% if not can_use('video') %}hidden{% endif %} title="Tạo video" type="button" role="tab" aria-selected="true" aria-controls="workspace">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z"/></svg>
+          <span>Tạo video</span>
+        </button>
+        <button id="image-tab" {% if not can_use('image') %}hidden{% endif %} title="Tạo ảnh" type="button" role="tab" aria-selected="false" aria-controls="image-workspace" tabindex="-1"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="m3 17 5-5 4 4 4-6 5 7M8 7h.01"/></svg><span>Tạo ảnh</span></button>
+        <button id="prompt-tab" {% if not can_use('prompt') %}hidden{% endif %} title="Tạo Prompt" type="button" role="tab" aria-selected="false" aria-controls="prompt-workspace" tabindex="-1"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5"/></svg><span>Tạo Prompt</span></button>
+        <button id="image-edit-tab" title="Sửa ảnh" {% if not can_use('image_edit') %}hidden{% endif %} type="button" role="tab" aria-selected="false" aria-controls="image-edit-workspace" tabindex="-1"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 17l9.5-9.5a2.1 2.1 0 0 0-3-3L2 14v3h3Zm9-12 3 3"/></svg><span>Sửa ảnh</span></button>
+        <button id="audio-tab" {% if not can_use('audio') %}hidden{% endif %} title="Tạo audio" type="button" role="tab" aria-selected="false" aria-controls="audio-workspace" tabindex="-1"><svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l12-2v12M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm12-2a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span>Tạo audio</span></button>
+        <button id="history-tab" title="Lịch sử" type="button" role="tab" aria-selected="false" aria-controls="history-panel" tabindex="-1">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8m0-5v5h5m4-1v5l3 2"/></svg>
+          <span>Lịch sử</span><span id="history-count" class="count-badge">0</span>
+        </button>
+        <button id="accounts-tab" title="Tài khoản &amp; token" {% if current_user.role != 'admin' %}hidden{% endif %} type="button" role="tab" aria-selected="false" aria-controls="accounts-panel" tabindex="-1">
+          <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2m6-10a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm7-2h5m-2.5-2.5v5"/></svg>
+          <span>Tài khoản &amp; token</span>
+        </button>
+      </div>
+      {% endif %}
+      <div class="account-links admin-nav-actions" role="group" aria-label="Tài khoản">
+        {% if current_user.role == 'admin' %}<a class="admin-nav-link" href="/admin" {% if admin_page|default(false) %}aria-current="page"{% endif %} title="Quản trị user"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5c0 5 8 10 8 10s8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></svg><span>Quản trị user</span></a>{% endif %}
+        <a class="admin-nav-link" href="/password" {% if page|default('') == 'password' %}aria-current="page"{% endif %} title="Đổi mật khẩu"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg><span>Đổi mật khẩu</span></a>
+        <span class="admin-nav-divider" aria-hidden="true"></span>
+        <button class="admin-nav-link admin-logout" type="button" data-logout title="Đăng xuất"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span>Đăng xuất</span></button>
+      </div>
+    </aside>
+    <button class="sidebar-backdrop" type="button" aria-label="Đóng menu" tabindex="-1"></button>
